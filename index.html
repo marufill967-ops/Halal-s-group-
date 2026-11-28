@@ -1,6 +1,25 @@
 <!DOCTYPE html>
 <html>
+  <h1>Halal Group</h1> 
+  <img src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300" width="200">
+<p>Headphones - 850 Taka <button onclick="add()">Add to Cart</button></p>
+
+<img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=300" width="200">
+<p>Watch - 1250 Taka <button onclick="add()">Add to Cart</button></p>
   <style>
+</body>
+<script>
+let count = 0;
+    function khujo() {
+  let s = document.getElementById("search").value;
+  document.getElementById("result").innerText = "Tumi khujteso: " + s + " - Eita amader dokan e ase!";
+
+function add() {
+  count = count + 1;
+  document.getElementById("cart").innerText = count;
+  alert("Cart e joma hoise! Total: " + count);
+}
+</script>
 body { font-family: Arial; margin: 0; background: #f5f5f5; text-align: center; }
 h1 { background: #e91e63; color: white; padding: 15px; margin: 0; }
 input { width: 70%; padding: 12px; margin: 10px; border-radius: 20px; border: 1px solid #ddd; }
@@ -24,14 +43,16 @@ p { background: white; padding: 10px; margin: 5px; border-radius: 10px; }
 
 <!-- 1. Uporer Header -->
 <h1>Halal Group</h1>
-<input placeholder="Search koro...">
+<input id="search" placeholder="Search koro... Headphones, Watch">
+<button onclick="khujo()">Khujun</button>
+<p id="result"></p>
 <button>Khujun</button>
 <p>Home | Category | Cart | Account</p>
 <hr>
 
 <!-- 2. Majhkhan - Banner + Category -->
 <h2>FLASH SALE - 10% OFF</h2>
-<p>Eikhane boro banner er chobi thakbo</p>
+<img src="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=600" width="100%">
 
 <h3>Category</h3>
 <p>Ghori</p>

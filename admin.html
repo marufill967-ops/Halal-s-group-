@@ -16,10 +16,12 @@ h2{font-size:18px;margin:18px 0 8px}
 label{display:block;font-size:14px;margin:10px 0 4px;color:#5c6b63}
 input{width:100%;padding:10px;border:1px solid #dde7e1;border-radius:8px;font:inherit}
 button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:10px 16px;background:#0f5132;color:#fff;font-weight:600}
+button:disabled{opacity:.6;cursor:not-allowed}
 button.alt{background:#fff;color:#0f5132;border:1px solid #0f5132}
 button.del{background:#c0392b}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#preview{width:110px;height:110px;object-fit:cover;border-radius:8px;margin-top:8px;display:none}
+.imgwrap{display:flex;align-items:flex-end;gap:10px;margin-top:8px}
+#preview{width:110px;height:110px;object-fit:cover;border-radius:8px;display:none;border:1px solid #dde7e1}
 .item{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #dde7e1}
 .item img,.item .ph{width:56px;height:56px;border-radius:8px;object-fit:cover;background:#e8f1ec;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
 .item .t{flex:1;min-width:0}
@@ -46,11 +48,14 @@ button.del{background:#c0392b}
       <label>পণ্যের নাম</label><input id="name">
       <label>ক্যাটাগরি (যেমন: ঘড়ি, গ্যাজেট)</label><input id="cat" list="cats"><datalist id="cats"></datalist>
       <div class="two">
-        <div><label>দাম (টাকা)</label><input id="price" type="number" min="0"></div>
+        <div><label>দাম (টাকা)</label><input id="price" type="number" min="1"></div>
         <div><label>আগের দাম (ঐচ্ছিক)</label><input id="old" type="number" min="0"></div>
       </div>
       <label>ছবি</label><input id="file" type="file" accept="image/*">
-      <img id="preview" alt="">
+      <div class="imgwrap">
+        <img id="preview" alt="">
+        <button type="button" class="alt hide" id="rmImg" style="padding:6px 10px;font-size:13px">ছবি সরান</button>
+      </div>
       <div style="margin-top:14px;display:flex;gap:8px">
         <button id="save">সেভ করুন</button>
         <button class="alt hide" id="cancel">বাতিল</button>
@@ -65,7 +70,7 @@ button.del{background:#c0392b}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const ADMIN = "marufill967@gmail.com";
 const app = initializeApp({
@@ -78,6 +83,7 @@ const app = initializeApp({
 });
 const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 let items = [], editId = null, imgData = "";
 
 $("in").onclick = async () => {
@@ -96,7 +102,6 @@ onAuthStateChanged(auth, user => {
   if (ok) load();
 });
 
-// ছবি ছোট করে (সর্বোচ্চ ৬০০px) ডেটাবেসে রাখার মতো বানানো
 $("file").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
@@ -106,13 +111,22 @@ $("file").onchange = e => {
       const k = Math.min(1, 600 / Math.max(im.width, im.height));
       const c = document.createElement("canvas");
       c.width = im.width * k; c.height = im.height * k;
-      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(im, 0, 0, c.width, c.height);
       imgData = c.toDataURL("image/jpeg", 0.75);
       $("preview").src = imgData; $("preview").style.display = "block";
+      $("rmImg").classList.remove("hide");
     };
     im.src = r.result;
   };
   r.readAsDataURL(f);
+};
+
+$("rmImg").onclick = () => {
+  imgData = ""; $("file").value = "";
+  $("preview").style.display = "none"; $("rmImg").classList.add("hide");
 };
 
 function say(t, bad) { $("msg").textContent = t; $("msg").style.color = bad ? "#c0392b" : "#0f5132"; }
@@ -120,48 +134,68 @@ function reset() {
   editId = null; imgData = "";
   ["name","cat","price","old","file"].forEach(i => $(i).value = "");
   $("preview").style.display = "none";
+  $("rmImg").classList.add("hide");
   $("ftitle").textContent = "নতুন পণ্য যোগ করুন";
   $("cancel").classList.add("hide");
 }
 
 async function load() {
-  const snap = await getDocs(query(collection(db, "products"), orderBy("createdAt", "desc")));
-  items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  $("cats").innerHTML = [...new Set(items.map(p => p.cat))].map(c => `<option value="${c}">`).join("");
-  $("list").innerHTML = items.length ? items.map(p => `
-    <div class="item">
-      ${p.img ? `<img src="${p.img}" alt="">` : `<div class="ph">📦</div>`}
-      <div class="t"><div>${p.name}</div><small>${p.cat} · ৳${p.price}</small></div>
-      <button class="alt" data-e="${p.id}">এডিট</button>
-      <button class="del" data-d="${p.id}">মুছুন</button>
-    </div>`).join("") : "<p>এখনো কোনো পণ্য নেই।</p>";
+  $("list").innerHTML = "<p>লোড হচ্ছে...</p>";
+  try {
+    const snap = await getDocs(collection(db, "products"));
+    items = snap.docs
+      .map(d => ({ id: d.id, ...d.data(), _ts: d.data().createdAt?.toMillis?.() || 0 }))
+      .sort((a, b) => b._ts - a._ts);
+
+    $("cats").innerHTML = [...new Set(items.map(p => p.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("");
+    $("list").innerHTML = items.length ? items.map(p => `
+      <div class="item">
+        ${p.img ? `<img src="${esc(p.img)}" alt="">` : `<div class="ph">📦</div>`}
+        <div class="t"><div>${esc(p.name)}</div><small>${esc(p.cat)} · ৳${esc(p.price)}</small></div>
+        <button class="alt" data-e="${esc(p.id)}">এডিট</button>
+        <button class="del" data-d="${esc(p.id)}">মুছুন</button>
+      </div>`).join("") : "<p>এখনো কোনো পণ্য নেই।</p>";
+  } catch (e) {
+    $("list").innerHTML = `<p style="color:#c0392b">লোড হয়নি: ${esc(e.code || e.message)}</p>`;
+  }
 }
 
 $("list").onclick = async e => {
   const ed = e.target.dataset.e, dl = e.target.dataset.d;
   if (ed) {
     const p = items.find(x => x.id === ed);
+    if (!p) return;
     editId = ed; imgData = p.img || "";
-    $("name").value = p.name; $("cat").value = p.cat; $("price").value = p.price; $("old").value = p.old || "";
-    if (imgData) { $("preview").src = imgData; $("preview").style.display = "block"; }
+    $("name").value = p.name || ""; $("cat").value = p.cat || ""; $("price").value = p.price || ""; $("old").value = p.old || "";
+    if (imgData) { $("preview").src = imgData; $("preview").style.display = "block"; $("rmImg").classList.remove("hide"); }
+    else { $("preview").style.display = "none"; $("rmImg").classList.add("hide"); }
     $("ftitle").textContent = "পণ্য এডিট করুন (নতুন ছবি না দিলে আগেরটাই থাকবে)";
     $("cancel").classList.remove("hide");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  if (dl && confirm("পণ্যটা মুছে ফেলবেন?")) { await deleteDoc(doc(db, "products", dl)); load(); }
+  if (dl && confirm("পণ্যটা মুছে ফেলবেন?")) {
+    try { await deleteDoc(doc(db, "products", dl)); load(); }
+    catch (err) { say("মুছা যায়নি: " + err.code, true); }
+  }
 };
 $("cancel").onclick = reset;
 
 $("save").onclick = async () => {
   const name = $("name").value.trim(), cat = $("cat").value.trim(), price = Number($("price").value), old = Number($("old").value) || 0;
-  if (!name || !cat || !price) return say("নাম, ক্যাটাগরি আর দাম দিন।", true);
+  if (!name || !cat || price <= 0) return say("সঠিক নাম, ক্যাটাগরি আর দাম দিন।", true);
   if (imgData.length > 900000) return say("ছবিটা বেশি বড়, ছোট ছবি দিন।", true);
   const data = { name, cat, price, old, img: imgData };
+
+  $("save").disabled = true; $("save").textContent = "সেভ হচ্ছে...";
   try {
     if (editId) await updateDoc(doc(db, "products", editId), data);
     else await addDoc(collection(db, "products"), { ...data, createdAt: serverTimestamp() });
-    say("সেভ হয়েছে।"); reset(); load();
-  } catch (e) { say("সেভ হয়নি: " + e.code, true); }
+    say("সেভ হয়েছে ✓"); reset(); load();
+  } catch (e) {
+    say("সেভ হয়নি: " + e.code, true);
+  } finally {
+    $("save").disabled = false; $("save").textContent = "সেভ করুন";
+  }
 };
 </script>
 </body>

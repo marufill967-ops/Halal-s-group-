@@ -8,7 +8,7 @@
 <style>
 :root{--green:#0f5132;--green2:#1b7a4b;--gold:#e0a526;--bg:#f3f7f4;--ink:#14201a;--mute:#5c6b63;--line:#dde7e1}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Hind Siliguri',sans-serif;background:var(--bg);color:var(--ink);padding-bottom:70px}
+body{font-family:'Hind Siliguri',sans-serif;background:var(--bg);color:var(--ink);padding-bottom:74px}
 header{position:sticky;top:0;z-index:10;background:var(--green);color:#fff;padding:10px 14px}
 .top{display:flex;align-items:center;gap:10px;max-width:1100px;margin:auto}
 .logo{font-weight:700;font-size:20px;white-space:nowrap}
@@ -17,6 +17,7 @@ header{position:sticky;top:0;z-index:10;background:var(--green);color:#fff;paddi
 .search button{background:var(--gold);border:0;padding:0 14px;border-radius:0 8px 8px 0;font-weight:600;cursor:pointer}
 .cartbtn{background:none;border:1px solid #fff6;color:#fff;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer;white-space:nowrap}
 main{max-width:1100px;margin:auto;padding:14px}
+#top,#chips,#products{scroll-margin-top:72px}
 .hero{background:linear-gradient(120deg,var(--green2),var(--green));color:#fff;border-radius:14px;padding:22px 18px;margin-bottom:14px}
 .hero h1{font-size:22px;line-height:1.3}
 .hero p{margin-top:6px;opacity:.9}
@@ -50,8 +51,13 @@ nav a{color:var(--mute);text-decoration:none;font-size:13px;text-align:center;cu
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 .qty button{width:28px;height:28px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;font-size:16px}
 .qty span{display:inline-block;min-width:24px;text-align:center}
-.total{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding:12px 0}
+.cust{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:7px}
+.cust input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px}
+.cerr{color:#c0392b;font-size:13px;min-height:18px}
+.total{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding:8px 0}
 .order{display:block;text-align:center;background:#25a244;color:#fff;padding:12px;border-radius:8px;text-decoration:none;font-weight:600}
+.toast{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);background:#14201a;color:#fff;padding:9px 16px;border-radius:24px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:30;white-space:nowrap}
+.toast.show{opacity:1}
 footer{text-align:center;color:var(--mute);font-size:13px;padding:20px 10px}
 </style>
 </head>
@@ -64,7 +70,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:20px 10px}
       <input id="q" type="search" placeholder="পণ্য খুঁজুন...">
       <button id="go">খুঁজুন</button>
     </div>
-    <button class="cartbtn" id="openCart">কার্ট (<span id="cnt">0</span>)</button>
+    <button class="cartbtn" id="openCart">কার্ট (<span id="cnt">০</span>)</button>
   </div>
 </header>
 
@@ -89,7 +95,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:20px 10px}
 
 <nav>
   <a href="#top">হোম</a>
-  <a href="#products">ক্যাটাগরি</a>
+  <a href="#chips">ক্যাটাগরি</a>
   <a id="navCart">কার্ট</a>
   <a href="https://wa.me/8801854180397" target="_blank" rel="noopener">যোগাযোগ</a>
 </nav>
@@ -98,14 +104,23 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:20px 10px}
   <div class="panel">
     <div class="head"><h2>আপনার কার্ট</h2><button class="close" id="closeCart" aria-label="বন্ধ করুন">×</button></div>
     <div class="items" id="items"></div>
-    <div class="total"><span>মোট</span><span id="sum">৳0</span></div>
+    <div class="cust">
+      <input id="cname" type="text" placeholder="আপনার নাম *">
+      <input id="cphone" type="tel" placeholder="মোবাইল নম্বর (যেমন: 018XXXXXXXX) *">
+      <input id="caddr" type="text" placeholder="সম্পূর্ণ ডেলিভারি ঠিকানা *">
+      <div class="cerr" id="cerr"></div>
+    </div>
+    <div class="total"><span>মোট</span><span id="sum">৳০</span></div>
     <a class="order" id="order" href="#" target="_blank" rel="noopener">WhatsApp-এ অর্ডার করুন</a>
   </div>
 </div>
 
+<div class="toast" id="toast">কার্টে যোগ করা হয়েছে ✓</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
 const app = initializeApp({
   apiKey: "AIzaSyA9yIAXfTpaJl7DxmuefQJYoWTKF-vPtH0",
   authDomain: "halal-group-4107d.firebaseapp.com",
@@ -121,47 +136,102 @@ const WHATSAPP = "8801854180397";
 const $ = id => document.getElementById(id);
 const bn = n => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
 const tk = n => "৳" + bn(n);
-let cat = "সব", term = "", cart = {};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+
+let cat = "সব", term = "", cart = {}, loading = true, loadErr = false, toastTimer;
 
 try { cart = JSON.parse(localStorage.getItem("hg_cart") || "{}"); } catch(e) { cart = {}; }
+try {
+  const c = JSON.parse(localStorage.getItem("hg_cust") || "{}");
+  if (c.name) $("cname").value = c.name;
+  if (c.phone) $("cphone").value = c.phone;
+  if (c.addr) $("caddr").value = c.addr;
+} catch(e) {}
+
 function save(){ try { localStorage.setItem("hg_cart", JSON.stringify(cart)); } catch(e) {} }
+function saveCust(){
+  try {
+    localStorage.setItem("hg_cust", JSON.stringify({
+      name: $("cname").value.trim(),
+      phone: $("cphone").value.trim(),
+      addr: $("caddr").value.trim()
+    }));
+  } catch(e) {}
+}
+
+function showToast(txt){
+  $("toast").textContent = txt;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 1500);
+}
 
 function renderChips(){
-  const cats = ["সব", ...new Set(PRODUCTS.map(p => p.cat))];
-  $("chips").innerHTML = cats.map(c => `<button class="chip ${c===cat?"on":""}" data-c="${c}">${c}</button>`).join("");
+  const cats = ["সব", ...new Set(PRODUCTS.map(p => p.cat).filter(Boolean))];
+  $("chips").innerHTML = cats.map(c => `<button class="chip ${c===cat?"on":""}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
 }
+
 function renderGrid(){
-  const list = PRODUCTS.filter(p => (cat==="সব" || p.cat===cat) && p.name.toLowerCase().includes(term.toLowerCase()));
+  if (loading) { $("grid").innerHTML = `<div class="empty">পণ্য লোড হচ্ছে...</div>`; return; }
+  if (loadErr) { $("grid").innerHTML = `<div class="empty">পণ্য লোড করা যায়নি। দয়া করে পেজটি রিলোড দিন।</div>`; return; }
+  const list = PRODUCTS.filter(p => (cat==="সব" || p.cat===cat) && (p.name||"").toLowerCase().includes(term.toLowerCase()));
+  $("products").textContent = (cat === "সব" ? "সব পণ্য" : cat) + ` (${bn(list.length)}টি)`;
   $("grid").innerHTML = list.length ? list.map(p => `
     <div class="card">
-      <div class="pic">${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" onerror="this.replaceWith('${p.icon}')">` : p.icon}</div>
+      <div class="pic">${p.img ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" onerror="this.replaceWith(document.createTextNode('📦'))">` : esc(p.icon || "📦")}</div>
       <div class="info">
-        <div class="name">${p.name}</div>
+        <div class="name">${esc(p.name)}</div>
         <div><span class="price">${tk(p.price)}</span>${p.old>p.price?`<span class="old">${tk(p.old)}</span>`:""}</div>
-        <button class="add" data-id="${p.id}">কার্টে যোগ করুন</button>
+        <button class="add" data-id="${esc(p.id)}">কার্টে যোগ করুন</button>
       </div>
-    </div>`).join("") : `<div class="empty">${term?`"${term}" নামে কোনো পণ্য পাওয়া যায়নি।`:"শীঘ্রই নতুন পণ্য আসছে।"}</div>`;
+    </div>`).join("") : `<div class="empty">${term?`"${esc(term)}" নামে কোনো পণ্য পাওয়া যায়নি।`:"শীঘ্রই নতুন পণ্য আসছে।"}</div>`;
 }
+
+let currentLines = [], currentSum = 0, currentCount = 0;
+
+function updateOrderLink(){
+  const name = $("cname").value.trim();
+  const phone = $("cphone").value.trim();
+  const addr = $("caddr").value.trim();
+  if (!currentCount || !name || !phone || !addr) {
+    $("order").href = "#";
+    return;
+  }
+  const msg =
+    "আসসালামু আলাইকুম, আমি অর্ডার করতে চাই:\n\n" +
+    currentLines.join("\n") +
+    `\n\nমোট: ${currentSum} টাকা` +
+    `\n\nনাম: ${name}\nমোবাইল: ${phone}\nঠিকানা: ${addr}`;
+  $("order").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
+}
+
 function renderCart(){
   const ids = Object.keys(cart).filter(id => cart[id] > 0);
   let sum = 0, count = 0, lines = [];
   $("items").innerHTML = ids.length ? ids.map(id => {
-    const p = PRODUCTS.find(x => x.id == id); if(!p) return "";
-    sum += p.price * cart[id]; count += cart[id];
-    lines.push(`${p.name} x ${cart[id]} = ${p.price*cart[id]} টাকা`);
-    return `<div class="row"><div><div>${p.name}</div><small>${tk(p.price)}</small></div>
-      <div class="qty"><button data-m="${id}">−</button><span>${bn(cart[id])}</span><button data-p="${id}">+</button></div></div>`;
+    const p = PRODUCTS.find(x => x.id == id);
+    if (!p) return "";
+    sum += p.price * cart[id];
+    count += cart[id];
+    lines.push(`${p.name} x ${cart[id]} = ${p.price * cart[id]} টাকা`);
+    return `<div class="row"><div><div>${esc(p.name)}</div><small>${tk(p.price)}</small></div>
+      <div class="qty"><button data-m="${esc(id)}">−</button><span>${bn(cart[id])}</span><button data-p="${esc(id)}">+</button></div></div>`;
   }).join("") : `<div class="empty">কার্ট খালি। পছন্দের পণ্য যোগ করুন।</div>`;
+
+  currentLines = lines; currentSum = sum; currentCount = count;
   $("cnt").textContent = bn(count);
   $("sum").textContent = tk(sum);
-  const msg = "আসসালামু আলাইকুম, আমি অর্ডার করতে চাই:\n" + lines.join("\n") + "\nমোট: " + sum + " টাকা";
-  $("order").href = count ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}` : "#";
+  updateOrderLink();
   save();
 }
-function openCart(){ $("drawer").classList.add("open"); }
+
+function openCart(){ $("cerr").textContent = ""; $("drawer").classList.add("open"); }
 
 $("chips").onclick = e => { const c = e.target.dataset.c; if(c){ cat = c; renderChips(); renderGrid(); } };
-$("grid").onclick = e => { const id = e.target.dataset.id; if(id){ cart[id] = (cart[id]||0) + 1; renderCart(); } };
+$("grid").onclick = e => {
+  const id = e.target.dataset.id;
+  if(id){ cart[id] = (cart[id]||0) + 1; renderCart(); showToast("কার্টে যোগ করা হয়েছে ✓"); }
+};
 $("items").onclick = e => {
   const m = e.target.dataset.m, p = e.target.dataset.p;
   if(m){ cart[m]--; if(cart[m] <= 0) delete cart[m]; }
@@ -173,13 +243,42 @@ $("go").onclick = () => { term = $("q").value.trim(); renderGrid(); $("products"
 $("openCart").onclick = $("navCart").onclick = openCart;
 $("closeCart").onclick = () => $("drawer").classList.remove("open");
 $("drawer").onclick = e => { if(e.target === $("drawer")) $("drawer").classList.remove("open"); };
-$("order").onclick = e => { if($("order").getAttribute("href") === "#") e.preventDefault(); };
+
+["cname","cphone","caddr"].forEach(id => {
+  $(id).oninput = () => { $("cerr").textContent = ""; saveCust(); updateOrderLink(); };
+});
+
+$("order").onclick = e => {
+  if (!currentCount) { e.preventDefault(); $("cerr").textContent = "আগে কার্টে পণ্য যোগ করুন।"; return; }
+  if (!$("cname").value.trim()) { e.preventDefault(); $("cerr").textContent = "অনুগ্রহ করে আপনার নাম লিখুন।"; $("cname").focus(); return; }
+  if (!$("cphone").value.trim()) { e.preventDefault(); $("cerr").textContent = "অনুগ্রহ করে মোবাইল নম্বর লিখুন।"; $("cphone").focus(); return; }
+  if (!$("caddr").value.trim()) { e.preventDefault(); $("cerr").textContent = "অনুগ্রহ করে ডেলিভারি ঠিকানা লিখুন।"; $("caddr").focus(); return; }
+  updateOrderLink();
+};
 
 renderChips(); renderGrid(); renderCart();
+
 try {
-  const snap = await getDocs(query(collection(db, "products"), orderBy("createdAt", "desc")));
-  PRODUCTS = snap.docs.map(d => ({ id: d.id, icon: "📦", ...d.data() }));
-} catch (e) { console.error(e); }
+  const snap = await getDocs(collection(db, "products"));
+  PRODUCTS = snap.docs
+    .map(d => {
+      const data = d.data();
+      return {
+        id: d.id,
+        icon: "📦",
+        cat: "অন্যান্য",
+        ...data,
+        price: Number(data.price) || 0,
+        old: Number(data.old) || 0,
+        _ts: data.createdAt?.toMillis?.() || 0
+      };
+    })
+    .sort((a, b) => b._ts - a._ts);
+} catch (e) {
+  console.error(e);
+  loadErr = true;
+}
+loading = false;
 renderChips(); renderGrid(); renderCart();
 </script>
 </body>
